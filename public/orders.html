@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Orders &amp; Tracking — YogaMart</title>
+    <link rel="icon" type="image/svg+xml" href="/images/yogamart-logo.svg" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <div id="site-navbar"></div>
+
+    <main class="page-main">
+      <div class="container">
+        <div class="page-header">
+          <h1 class="page-title">Orders &amp; Tracking</h1>
+          <p class="page-subtitle">Track live order status updates saved in SQLite for your YogaMart account.</p>
+        </div>
+        <div id="orders-content"></div>
+      </div>
+    </main>
+
+    <div id="site-footer"></div>
+
+    <script src="/app.js"></script>
+    <script>
+      const STATUS_STEPS = ["Confirmed", "Processing", "Shipped", "Delivered"];
+
+      function renderStepper(status) {
+        if (status === "Cancelled") {
+          return `<div class="alert alert-error" style="margin:12px 0;">This order was cancelled.</div>`;
+        }
+        const idx = Math.max(0, STATUS_STEPS.indexOf(status));
+        return `
+          <div class="status-stepper" aria-label="Order tracking timeline">
+            ${STATUS_STEPS.map((step, i) => {
+              const cls = i < idx ? "done" : i === idx ? "current" : "";
+              const icon = i < idx ? "&#10003;" : i + 1;
+              return `<div class="step-item ${cls}"><div class="step-dot">${icon}</div>${step}</div>`;
+            }).join("")}
+          </div>
+        `;
+      }
+
+      (async () => {
+        const { user } = await loadNavbar("orders");
+        const container = document.getElementById("orders-content");
+        if (!user) {
+          container.innerHTML = `<div class="card empty-state"><h2>Sign in to track your orders</h2><p>View past receipts, tracking numbers, and delivery milestones.</p><a href="/auth.html?next=/orders.html" class="btn btn-dark">Sign In / Register</a></div>`;
+          return;
+        }
+        try {
+          const orders = await apiFetch("/api/orders");
+          if (orders.length === 0) {
+            container.innerHTML = `<div class="card empty-state"><h2>No orders yet</h2><p>When you place an order, its status timeline will appear right here.</p><a href="/index.html#catalog" class="btn btn-primary">Explore Collection</a></div>`;
+            return;
+          }
+          container.innerHTML = orders
+            .map((order) => {
+              const badgeCls =
+                order.status === "Cancelled" ? "stock-out" : order.status === "Processing" ? "stock-low" : "stock-in";
+              const latestNote = order.history && order.history.length ? order.history[order.history.length - 1].note : "";
+              return `
+                <article class="card order-card">
+                  <div class="order-header">
+                    <div>
+                      <div style="font-size:1.08rem;font-weight:800;">
+                        Order #${order.id}
+                        <span style="font-size:0.82rem;color:var(--primary);font-weight:700;margin-left:8px;">${escapeHtml(order.tracking_number || "")}</span>
+                      </div>
+                      <div style="font-size:0.82rem;color:var(--muted);">Placed on ${escapeHtml(order.created_at)}</div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                      <span class="stock-badge ${badgeCls}">${escapeHtml(order.status)}</span>
+                      <span class="price" style="font-size:1.25rem;">${formatPrice(order.total_amount)}</span>
+                    </div>
+                  </div>
+
+                  ${renderStepper(order.status)}
+                  ${latestNote ? `<div style="font-size:0.82rem;color:var(--muted);margin-bottom:14px;">Latest update: <strong style="color:var(--text);">${escapeHtml(latestNote)}</strong></div>` : ""}
+
+                  <div class="order-items-grid">
+                    ${order.items
+                      .map(
+                        (item) => `
+                        <div class="order-item-row">
+                          <div class="order-item-left">
+                            ${imgTag(item.image, item.product_name, 'class="order-item-thumb"')}
+                            <div>
+                              <div style="font-weight:700;font-size:0.93rem;">${escapeHtml(item.product_name)}</div>
+                              <div style="font-size:0.8rem;color:var(--muted);">
+                                ${item.quantity} &times; ${formatPrice(item.unit_price)}
+                                ${item.variant_label ? `&middot; ${escapeHtml(item.variant_label)}` : ""}
+                              </div>
+                            </div>
+                          </div>
+                          <strong>${formatPrice(item.unit_price * item.quantity)}</strong>
+                        </div>
+                      `
+                      )
+                      .join("")}
+                  </div>
+
+                  <div class="order-footer">
+                    <span><strong style="color:var(--text);">Ship to:</strong> ${escapeHtml(order.full_name)}, ${escapeHtml(order.address)}, ${escapeHtml(order.city)} ${escapeHtml(order.postal_code)}</span>
+                    <span>
+                      ${order.discount_amount > 0 ? `<strong style="color:var(--primary);">Coupon ${escapeHtml(order.coupon_code)} (-${formatPrice(order.discount_amount)})</strong> &middot; ` : ""}
+                      <strong style="color:var(--text);">Payment:</strong> ${escapeHtml(order.payment_method)}
+                    </span>
+                  </div>
+                </article>
+              `;
+            })
+            .join("");
+        } catch (err) {
+          container.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+        }
+      })();
+    </script>
+  </body>
+</html>

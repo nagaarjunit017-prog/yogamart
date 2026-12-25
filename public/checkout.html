@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Checkout — YogaMart</title>
+    <link rel="icon" type="image/svg+xml" href="/images/yogamart-logo.svg" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <div id="site-navbar"></div>
+
+    <main class="page-main">
+      <div class="container">
+        <div class="page-header">
+          <h1 class="page-title">Checkout</h1>
+          <p class="page-subtitle">Choose a saved address or enter shipping details to confirm your YogaMart order.</p>
+        </div>
+        <div id="checkout-content"></div>
+      </div>
+    </main>
+
+    <div id="site-footer"></div>
+
+    <script src="/app.js"></script>
+    <script>
+      let currentCart = null;
+      let appliedCoupon = null;
+
+      function fillAddress(addr) {
+        document.getElementById("fullName").value = addr.full_name;
+        document.getElementById("address").value = addr.address_line;
+        document.getElementById("city").value = addr.city;
+        document.getElementById("postalCode").value = addr.postal_code;
+        document.querySelectorAll(".saved-addr-card").forEach((c) => c.classList.remove("active"));
+        const card = document.querySelector(`[data-addr-id="${addr.id}"]`);
+        if (card) card.classList.add("active");
+      }
+
+      function updateSummaryTotals() {
+        const discount = appliedCoupon ? Math.min(appliedCoupon.discount, currentCart.subtotal) : 0;
+        const total = Math.max(0, currentCart.subtotal - discount);
+        document.getElementById("checkout-discount-row").innerHTML = discount > 0
+          ? `<span>Coupon (${escapeHtml(appliedCoupon.code)})</span><strong style="color:var(--primary);">-${formatPrice(discount)}</strong>`
+          : "";
+        document.getElementById("checkout-total-val").textContent = formatPrice(total);
+        document.getElementById("place-order-btn").textContent = `Place Order · ${formatPrice(total)}`;
+      }
+
+      async function applyCheckoutCoupon() {
+        const code = document.getElementById("co-coupon-input").value.trim();
+        const msg = document.getElementById("co-coupon-msg");
+        try {
+          const res = await apiFetch("/api/coupons/validate", { method: "POST", body: JSON.stringify({ code }) });
+          appliedCoupon = { code: res.coupon.code, discount: res.discount };
+          sessionStorage.setItem("ym_coupon", res.coupon.code);
+          msg.innerHTML = `<span style="color:var(--success);font-weight:600;">${escapeHtml(res.message)}</span>`;
+          updateSummaryTotals();
+        } catch (err) {
+          appliedCoupon = null;
+          sessionStorage.removeItem("ym_coupon");
+          msg.innerHTML = `<span style="color:var(--danger);font-weight:600;">${escapeHtml(err.message)}</span>`;
+          updateSummaryTotals();
+        }
+      }
+
+      async function initCheckout() {
+        const { user } = await loadNavbar("cart");
+        const container = document.getElementById("checkout-content");
+        if (!user) {
+          container.innerHTML = `<div class="card empty-state"><h2>Please sign in to check out</h2><a href="/auth.html?next=/checkout.html" class="btn btn-dark">Sign In / Register</a></div>`;
+          return;
+        }
+
+        const [cart, addresses] = await Promise.all([
+          apiFetch("/api/cart"),
+          apiFetch("/api/auth/addresses").catch(() => []),
+        ]);
+        currentCart = cart;
+
+        if (cart.items.length === 0) {
+          container.innerHTML = `<div class="card empty-state"><h2>Your cart is empty</h2><a href="/index.html#catalog" class="btn btn-primary">Shop YogaMart</a></div>`;
+          return;
+        }
+
+        const urlCoupon = new URLSearchParams(window.location.search).get("coupon") || sessionStorage.getItem("ym_coupon") || "";
+        if (urlCoupon) {
+          const check = await apiFetch("/api/coupons/validate", { method: "POST", body: JSON.stringify({ code: urlCoupon }) }).catch(() => null);
+          if (check) appliedCoupon = { code: check.coupon.code, discount: check.discount };
+        }
+
+        const savedHtml = addresses.length > 0
+          ? `<div style="margin-bottom:16px;"><div style="font-size:0.84rem;font-weight:700;margin-bottom:8px;">Saved Addresses</div><div class="address-cards-grid">${addresses.map((a) => `<div class="saved-addr-card ${a.is_default ? "active" : ""}" data-addr-id="${a.id}"><strong>${escapeHtml(a.label)}</strong><br/>${escapeHtml(a.full_name)}<br/>${escapeHtml(a.address_line)}, ${escapeHtml(a.city)} ${escapeHtml(a.postal_code)}</div>`).join("")}</div></div>`
+          : "";
+
+        const miniItems = cart.items
+          .map(
+            (i) => `<div class="checkout-item-mini">${imgTag(i.image, i.name)}<div style="flex:1;min-width:0;"><div style="font-weight:700;font-size:0.88rem;">${escapeHtml(i.name)}</div><div style="font-size:0.78rem;color:var(--muted);">Qty ${i.quantity} ${i.variant_label ? `&middot; ${escapeHtml(i.variant_label)}` : ""}</div></div><strong>${formatPrice(i.line_total)}</strong></div>`
+          )
+          .join("");
+
+        const defAddr = addresses.find((a) => a.is_default) || addresses[0];
+
+        container.innerHTML = `
+          <div class="two-col">
+            <form class="card form-card" id="checkout-form">
+              <h2 style="font-size:1.22rem;font-weight:800;margin-bottom:14px;">Shipping Details</h2>
+              <div id="checkout-error"></div>
+              ${savedHtml}
+              <div class="form-group">
+                <label for="fullName">Full Name</label>
+                <input id="fullName" name="fullName" class="form-control" value="${escapeHtml(defAddr ? defAddr.full_name : user.name)}" required />
+              </div>
+              <div class="form-group">
+                <label for="address">Street Address</label>
+                <input id="address" name="address" class="form-control" value="${escapeHtml(defAddr ? defAddr.address_line : "")}" placeholder="123 MG Road, Apt 4B" required />
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="city">City</label>
+                  <input id="city" name="city" class="form-control" value="${escapeHtml(defAddr ? defAddr.city : "")}" placeholder="Bengaluru" required />
+                </div>
+                <div class="form-group">
+                  <label for="postalCode">Postal Code</label>
+                  <input id="postalCode" name="postalCode" class="form-control" value="${escapeHtml(defAddr ? defAddr.postal_code : "")}" placeholder="560001" required />
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Demo Payment Method</label>
+                <div class="payment-options">
+                  <label class="payment-card"><input type="radio" name="paymentMethod" value="Cash on Delivery" checked /><span>Cash on Delivery</span></label>
+                  <label class="payment-card"><input type="radio" name="paymentMethod" value="Demo Card Payment" /><span>Demo Card</span></label>
+                  <label class="payment-card"><input type="radio" name="paymentMethod" value="Demo UPI" /><span>Demo UPI</span></label>
+                </div>
+                <div class="note-box">Demo checkout only — no real payment details or charges are processed.</div>
+              </div>
+              <button type="submit" class="btn btn-dark btn-block" id="place-order-btn" style="margin-top:8px;">Place Order</button>
+            </form>
+
+            <aside class="card summary-card">
+              <h2>Your Order (${cart.totalItems})</h2>
+              <div style="margin-bottom:12px;">${miniItems}</div>
+              <div class="coupon-row">
+                <input id="co-coupon-input" class="form-control" value="${escapeHtml(appliedCoupon ? appliedCoupon.code : "")}" placeholder="Coupon code" style="padding:8px 12px;" />
+                <button type="button" class="btn btn-outline btn-sm" onclick="applyCheckoutCoupon()">Apply</button>
+              </div>
+              <div id="co-coupon-msg" style="font-size:0.78rem;margin-bottom:6px;">${appliedCoupon ? `<span style="color:var(--success);font-weight:600;">${escapeHtml(appliedCoupon.code)} applied</span>` : ""}</div>
+              <div class="summary-row"><span>Subtotal</span><strong>${formatPrice(cart.subtotal)}</strong></div>
+              <div class="summary-row" id="checkout-discount-row"></div>
+              <div class="summary-row"><span>Shipping</span><strong style="color:var(--success);">Free</strong></div>
+              <div class="summary-row summary-total"><span>Total</span><span id="checkout-total-val"></span></div>
+            </aside>
+          </div>
+        `;
+
+        addresses.forEach((a) => {
+          document.querySelector(`[data-addr-id="${a.id}"]`)?.addEventListener("click", () => fillAddress(a));
+        });
+        updateSummaryTotals();
+
+        document.getElementById("checkout-form").addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const errBox = document.getElementById("checkout-error");
+          const btn = document.getElementById("place-order-btn");
+          errBox.innerHTML = "";
+          btn.disabled = true;
+          btn.textContent = "Processing...";
+          const fd = new FormData(e.target);
+
+          try {
+            const res = await apiFetch("/api/orders", {
+              method: "POST",
+              body: JSON.stringify({
+                fullName: fd.get("fullName"),
+                address: fd.get("address"),
+                city: fd.get("city"),
+                postalCode: fd.get("postalCode"),
+                paymentMethod: fd.get("paymentMethod"),
+                couponCode: appliedCoupon ? appliedCoupon.code : "",
+              }),
+            });
+            sessionStorage.removeItem("ym_coupon");
+            updateCartBadge(0);
+            container.innerHTML = `
+              <div class="card empty-state" style="max-width:620px;margin:12px auto;">
+                <div class="stock-badge stock-in" style="margin:0 auto 14px;">&#10003; Confirmed &middot; ${escapeHtml(res.order.tracking_number)}</div>
+                <h2>Thank you for shopping with YogaMart!</h2>
+                <p>
+                  Order <strong>#${res.order.id}</strong> (${res.order.item_count} item(s)) totaling
+                  <strong>${formatPrice(res.order.total_amount)}</strong>
+                  ${res.order.discount_amount > 0 ? `(saved ${formatPrice(res.order.discount_amount)} with ${escapeHtml(res.order.coupon_code)})` : ""}
+                  is confirmed via ${escapeHtml(res.order.payment_method)}.
+                </p>
+                <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+                  <a href="/orders.html" class="btn btn-dark">Track My Order</a>
+                  <a href="/index.html#catalog" class="btn btn-outline">Continue Shopping</a>
+                </div>
+              </div>
+            `;
+          } catch (err) {
+            errBox.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+            btn.disabled = false;
+            updateSummaryTotals();
+          }
+        });
+      }
+
+      initCheckout();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin Dashboard — YogaMart</title>
+    <link rel="icon" type="image/svg+xml" href="/images/yogamart-logo.svg" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <div id="site-navbar"></div>
+
+    <main class="page-main">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <div class="section-kicker">Management Console</div>
+            <h1 class="page-title">YogaMart Admin Dashboard</h1>
+            <p class="page-subtitle">Manage products, inventory, categories, orders, and sales analytics.</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="add-product-btn" style="display:none;">+ Add Product</button>
+        </div>
+
+        <div id="admin-root"></div>
+      </div>
+    </main>
+
+    <!-- Add / Edit Product Modal -->
+    <div class="modal-backdrop" id="product-modal">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="modal-title" style="font-size:1.25rem;font-weight:800;">Add Product</h2>
+          <button type="button" class="btn btn-outline btn-xs" onclick="closeProductModal()">Close</button>
+        </div>
+        <div id="modal-msg"></div>
+        <form id="product-form">
+          <input type="hidden" id="pf-id" />
+          <div class="form-row">
+            <div class="form-group">
+              <label for="pf-name">Product Name</label>
+              <input id="pf-name" class="form-control" required />
+            </div>
+            <div class="form-group">
+              <label for="pf-category">Category</label>
+              <select id="pf-category" class="form-control" required></select>
+            </div>
+          </div>
+          <div class="form-row-3">
+            <div class="form-group">
+              <label for="pf-price">Price ($)</label>
+              <input id="pf-price" type="number" step="0.01" min="0" class="form-control" required />
+            </div>
+            <div class="form-group">
+              <label for="pf-original">Original Price ($)</label>
+              <input id="pf-original" type="number" step="0.01" min="0" class="form-control" />
+            </div>
+            <div class="form-group">
+              <label for="pf-stock">Stock</label>
+              <input id="pf-stock" type="number" step="1" min="0" class="form-control" required />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="pf-badge">Badge (optional)</label>
+              <input id="pf-badge" class="form-control" placeholder="New Arrival / Best Seller" />
+            </div>
+            <div class="form-group">
+              <label for="pf-image">Image Path or URL</label>
+              <input id="pf-image" class="form-control" value="/images/catalog/yoga-mat-1.jpg" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="pf-desc">Description</label>
+            <textarea id="pf-desc" class="form-control" required></textarea>
+          </div>
+          <div style="display:flex;gap:10px;justify-content:flex-end;">
+            <button type="button" class="btn btn-outline" onclick="closeProductModal()">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Product</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="site-footer"></div>
+
+    <script src="/app.js"></script>
+    <script>
+      let activeTab = "overview";
+      let adminCategories = [];
+      let adminProducts = [];
+
+      function renderSalesTrendSvg(series) {
+        if (!series || series.length === 0) {
+          return `<p style="color:var(--muted);font-size:0.88rem;">No sales data yet.</p>`;
+        }
+        const width = 520, height = 190, pad = 28;
+        const maxVal = Math.max(10, ...series.map((s) => s.revenue));
+        const pts = series.map((s, i) => {
+          const x = series.length === 1 ? width / 2 : pad + (i / (series.length - 1)) * (width - pad * 2);
+          const y = height - pad - (s.revenue / maxVal) * (height - pad * 2);
+          return { x, y, ...s };
+        });
+        const polyline = pts.map((p) => `${p.x},${p.y}`).join(" ");
+        return `
+          <svg viewBox="0 0 ${width} ${height}" width="100%" style="display:block;overflow:visible;">
+            <line x1="${pad}" y1="${height - pad}" x2="${width - pad}" y2="${height - pad}" stroke="#d1cec3" stroke-width="1"/>
+            <polyline fill="none" stroke="#2d6253" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${polyline}" />
+            ${pts.map((p) => `
+              <circle cx="${p.x}" cy="${p.y}" r="5" fill="#c47a3f" />
+              <text x="${p.x}" y="${height - 8}" text-anchor="middle" font-size="10" fill="#56635e">${p.date.slice(5)}</text>
+              <text x="${p.x}" y="${p.y - 10}" text-anchor="middle" font-size="10" font-weight="700" fill="#15201c">$${Math.round(p.revenue)}</text>
+            `).join("")}
+          </svg>
+        `;
+      }
+
+      async function renderDashboard() {
+        const root = document.getElementById("admin-root");
+        const tabBar = `
+          <div class="tab-row" style="max-width:600px;margin-bottom:22px;">
+            <button type="button" class="tab-btn ${activeTab === "overview" ? "active" : ""}" onclick="switchAdminTab('overview')">Overview</button>
+            <button type="button" class="tab-btn ${activeTab === "products" ? "active" : ""}" onclick="switchAdminTab('products')">Products &amp; Stock</button>
+            <button type="button" class="tab-btn ${activeTab === "categories" ? "active" : ""}" onclick="switchAdminTab('categories')">Categories</button>
+            <button type="button" class="tab-btn ${activeTab === "orders" ? "active" : ""}" onclick="switchAdminTab('orders')">Orders</button>
+          </div>
+        `;
+
+        if (activeTab === "overview") {
+          const stats = await apiFetch("/api/admin/stats");
+          const maxCatRev = Math.max(1, ...stats.revenueByCategory.map((c) => c.revenue));
+
+          root.innerHTML = tabBar + `
+            <div class="note-box" style="margin-bottom:18px;margin-top:0;">
+              Analytics include <strong>${stats.demoOrders} clearly labeled demo order(s)</strong> seeded so charts display realistic trends right away.
+            </div>
+            <div class="admin-kpis">
+              <div class="card kpi-card"><div class="kpi-label">Total Revenue</div><div class="kpi-value">${formatPrice(stats.totalRevenue)}</div><div class="kpi-sub">From ${stats.totalOrders} order(s)</div></div>
+              <div class="card kpi-card"><div class="kpi-label">Products</div><div class="kpi-value">${stats.totalProducts}</div><div class="kpi-sub">${stats.totalCategories} departments</div></div>
+              <div class="card kpi-card"><div class="kpi-label">Low / Out of Stock</div><div class="kpi-value">${stats.lowStock} / ${stats.outOfStock}</div><div class="kpi-sub">Manage in Products tab</div></div>
+              <div class="card kpi-card"><div class="kpi-label">Customers</div><div class="kpi-value">${stats.totalCustomers}</div><div class="kpi-sub">Registered accounts</div></div>
+            </div>
+            <div class="charts-grid">
+              <div class="card chart-card">
+                <h3>Sales Revenue Over Time</h3>
+                ${renderSalesTrendSvg(stats.salesTrend)}
+              </div>
+              <div class="card chart-card">
+                <h3>Revenue by Category</h3>
+                <div class="bar-chart">
+                  ${stats.revenueByCategory.length === 0 ? `<p style="color:var(--muted);">No order items yet.</p>` : stats.revenueByCategory.map((c) => `
+                    <div class="bar-row">
+                      <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;">${escapeHtml(c.category)}</span>
+                      <div class="bar-track"><div class="bar-fill" style="width:${(c.revenue / maxCatRev) * 100}%"></div></div>
+                      <strong style="text-align:right;">${formatPrice(c.revenue)}</strong>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+            </div>
+          `;
+        } else if (activeTab === "products") {
+          const [products, cats] = await Promise.all([
+            apiFetch("/api/admin/products"),
+            apiFetch("/api/admin/categories"),
+          ]);
+          adminProducts = products;
+          adminCategories = cats;
+          root.innerHTML = tabBar + `
+            <div class="card table-wrap">
+              <table class="admin-table">
+                <thead>
+                  <tr><th>Image</th><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Actions</th></tr>
+                </thead>
+                <tbody>
+                  ${products.map((p) => `
+                    <tr>
+                      <td>${imgTag(p.image, p.name, 'class="admin-thumb"')}</td>
+                      <td><strong>${escapeHtml(p.name)}</strong><div style="font-size:0.75rem;color:var(--muted);">${escapeHtml(p.sku || "")} ${p.badge ? `&middot; ${escapeHtml(p.badge)}` : ""}</div></td>
+                      <td>${escapeHtml(p.category)}</td>
+                      <td><strong>${formatPrice(p.price)}</strong></td>
+                      <td>
+                        <div style="display:flex;align-items:center;gap:6px;">
+                          <input type="number" min="0" value="${p.stock}" class="stock-input" id="stock-${p.id}" />
+                          <button type="button" class="btn btn-outline btn-xs" onclick="saveStock(${p.id})">Save</button>
+                        </div>
+                      </td>
+                      <td>
+                        <div style="display:flex;gap:6px;">
+                          <button type="button" class="btn btn-outline btn-xs" onclick="openEditModal(${p.id})">Edit</button>
+                          <button type="button" class="btn btn-danger btn-xs" onclick="deleteProduct(${p.id})">Delete</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          `;
+        } else if (activeTab === "categories") {
+          const cats = await apiFetch("/api/admin/categories");
+          adminCategories = cats;
+          root.innerHTML = tabBar + `
+            <div class="two-col">
+              <div class="card table-wrap">
+                <table class="admin-table">
+                  <thead><tr><th>Category</th><th>Products</th><th>Action</th></tr></thead>
+                  <tbody>
+                    ${cats.map((c) => `
+                      <tr>
+                        <td><strong>${escapeHtml(c.name)}</strong><div style="font-size:0.76rem;color:var(--muted);">${escapeHtml(c.tagline || "")}</div></td>
+                        <td>${c.product_count}</td>
+                        <td><button type="button" class="btn btn-danger btn-xs" onclick="deleteCategory(${c.id})">Delete</button></td>
+                      </tr>
+                    `).join("")}
+                  </tbody>
+                </table>
+              </div>
+              <form class="card form-card" id="cat-form">
+                <h3 style="font-size:1.1rem;font-weight:800;margin-bottom:14px;">Add Category</h3>
+                <div class="form-group"><label for="cat-name">Name</label><input id="cat-name" class="form-control" required /></div>
+                <div class="form-group"><label for="cat-tagline">Tagline</label><input id="cat-tagline" class="form-control" placeholder="Short description" /></div>
+                <div class="form-group"><label for="cat-image">Banner Image Path</label><input id="cat-image" class="form-control" value="/images/catalog/yoga-mat-1.jpg" /></div>
+                <button type="submit" class="btn btn-primary btn-block">Create Category</button>
+              </form>
+            </div>
+          `;
+          document.getElementById("cat-form").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            try {
+              await apiFetch("/api/admin/categories", {
+                method: "POST",
+                body: JSON.stringify({
+                  name: document.getElementById("cat-name").value.trim(),
+                  tagline: document.getElementById("cat-tagline").value.trim(),
+                  image: document.getElementById("cat-image").value.trim(),
+                }),
+              });
+              showToast("Category added!", "success");
+              renderDashboard();
+            } catch (err) {
+              showToast(err.message, "error");
+            }
+          });
+        } else if (activeTab === "orders") {
+          const orders = await apiFetch("/api/admin/orders");
+          const statuses = ["Confirmed", "Processing", "Shipped", "Delivered", "Cancelled"];
+          root.innerHTML = tabBar + `
+            <div class="card table-wrap">
+              <table class="admin-table">
+                <thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Status</th><th>Update</th></tr></thead>
+                <tbody>
+                  ${orders.map((o) => `
+                    <tr>
+                      <td><strong>#${o.id}</strong><div style="font-size:0.74rem;color:var(--muted);">${escapeHtml(o.tracking_number || "")} ${o.is_demo ? '<span class="review-demo-tag">Demo</span>' : ""}</div></td>
+                      <td>${escapeHtml(o.full_name)}<div style="font-size:0.74rem;color:var(--muted);">${escapeHtml(o.customer_email || "")}</div></td>
+                      <td>${o.items.reduce((s, i) => s + i.quantity, 0)} item(s)</td>
+                      <td><strong>${formatPrice(o.total_amount)}</strong></td>
+                      <td>
+                        <select class="sort-select" id="status-${o.id}" style="padding:6px 10px;font-size:0.8rem;">
+                          ${statuses.map((st) => `<option value="${st}" ${o.status === st ? "selected" : ""}>${st}</option>`).join("")}
+                        </select>
+                      </td>
+                      <td><button type="button" class="btn btn-primary btn-xs" onclick="updateOrderStatus(${o.id})">Update</button></td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          `;
+        }
+      }
+
+      function switchAdminTab(tab) {
+        activeTab = tab;
+        renderDashboard();
+      }
+
+      async function saveStock(id) {
+        const val = Number(document.getElementById(`stock-${id}`).value);
+        try {
+          await apiFetch(`/api/admin/products/${id}`, { method: "PATCH", body: JSON.stringify({ stock: val }) });
+          showToast("Stock updated!", "success");
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      }
+
+      async function deleteProduct(id) {
+        if (!confirm("Delete this product?")) return;
+        try {
+          await apiFetch(`/api/admin/products/${id}`, { method: "DELETE" });
+          showToast("Product deleted.", "info");
+          renderDashboard();
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      }
+
+      async function deleteCategory(id) {
+        if (!confirm("Delete this category?")) return;
+        try {
+          await apiFetch(`/api/admin/categories/${id}`, { method: "DELETE" });
+          showToast("Category deleted.", "info");
+          renderDashboard();
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      }
+
+      async function updateOrderStatus(id) {
+        const status = document.getElementById(`status-${id}`).value;
+        try {
+          const res = await apiFetch(`/api/admin/orders/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
+          showToast(res.message, "success");
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      }
+
+      function populateCategoryDropdown() {
+        const sel = document.getElementById("pf-category");
+        sel.innerHTML = adminCategories.map((c) => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join("");
+      }
+
+      function openAddModal() {
+        document.getElementById("modal-title").textContent = "Add New Product";
+        document.getElementById("modal-msg").innerHTML = "";
+        document.getElementById("product-form").reset();
+        document.getElementById("pf-id").value = "";
+        document.getElementById("pf-image").value = "/images/catalog/yoga-mat-1.jpg";
+        populateCategoryDropdown();
+        document.getElementById("product-modal").classList.add("open");
+      }
+
+      function openEditModal(id) {
+        const p = adminProducts.find((item) => item.id === id);
+        if (!p) return;
+        populateCategoryDropdown();
+        document.getElementById("modal-title").textContent = `Edit Product #${p.id}`;
+        document.getElementById("modal-msg").innerHTML = "";
+        document.getElementById("pf-id").value = p.id;
+        document.getElementById("pf-name").value = p.name;
+        document.getElementById("pf-category").value = p.category;
+        document.getElementById("pf-price").value = p.price;
+        document.getElementById("pf-original").value = p.original_price ?? "";
+        document.getElementById("pf-stock").value = p.stock;
+        document.getElementById("pf-badge").value = p.badge || "";
+        document.getElementById("pf-image").value = p.image;
+        document.getElementById("pf-desc").value = p.description;
+        document.getElementById("product-modal").classList.add("open");
+      }
+
+      function closeProductModal() {
+        document.getElementById("product-modal").classList.remove("open");
+      }
+
+      document.getElementById("product-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const id = document.getElementById("pf-id").value;
+        const payload = {
+          name: document.getElementById("pf-name").value.trim(),
+          category: document.getElementById("pf-category").value,
+          price: Number(document.getElementById("pf-price").value),
+          original_price: document.getElementById("pf-original").value,
+          stock: Number(document.getElementById("pf-stock").value),
+          badge: document.getElementById("pf-badge").value.trim(),
+          image: document.getElementById("pf-image").value.trim(),
+          description: document.getElementById("pf-desc").value.trim(),
+        };
+        try {
+          if (id) {
+            await apiFetch(`/api/admin/products/${id}`, { method: "PATCH", body: JSON.stringify(payload) });
+            showToast("Product updated!", "success");
+          } else {
+            await apiFetch("/api/admin/products", { method: "POST", body: JSON.stringify(payload) });
+            showToast("Product created!", "success");
+          }
+          closeProductModal();
+          activeTab = "products";
+          renderDashboard();
+        } catch (err) {
+          document.getElementById("modal-msg").innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+        }
+      });
+
+      document.getElementById("add-product-btn").addEventListener("click", async () => {
+        if (adminCategories.length === 0) adminCategories = await apiFetch("/api/admin/categories");
+        openAddModal();
+      });
+
+      (async () => {
+        const { user } = await loadNavbar("admin");
+        const root = document.getElementById("admin-root");
+        if (!user || user.role !== "admin") {
+          root.innerHTML = `
+            <div class="card empty-state">
+              <h2>Admin Access Required</h2>
+              <p>Sign in with an authorized YogaMart admin account to manage products, categories, inventory, and orders.</p>
+              <div class="note-box" style="max-width:340px;margin:0 auto 18px;">
+                Demo Admin: <code>admin@yogamart.local</code> / <code>Admin@1234</code>
+              </div>
+              <a href="/auth.html?next=/admin.html" class="btn btn-dark">Sign In as Admin</a>
+            </div>
+          `;
+          return;
+        }
+        document.getElementById("add-product-btn").style.display = "inline-flex";
+        adminCategories = await apiFetch("/api/admin/categories");
+        renderDashboard();
+      })();
+    </script>
+  </body>
+</html>

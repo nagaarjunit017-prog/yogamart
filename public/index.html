@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>YogaMart — Mindful Wellness, Apparel, Home &amp; Lifestyle Marketplace</title>
+    <link rel="icon" type="image/svg+xml" href="/images/yogamart-logo.svg" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <div id="site-navbar"></div>
+
+    <main>
+      <div class="container">
+        <!-- Full-Width Lifestyle Hero Banner -->
+        <section class="hero-section">
+          <div class="hero-banner">
+            <img src="/images/hero-banner.jpg" alt="YogaMart mindful desk and lifestyle essentials" class="hero-bg" onerror="this.onerror=null;this.src='/images/placeholder.svg';" />
+            <div class="hero-overlay"></div>
+            <div class="hero-content">
+              <span class="hero-eyebrow">YogaMart Marketplace &middot; 11 Departments</span>
+              <h1>Thoughtful essentials for mindful modern living.</h1>
+              <p>
+                Shop 66 curated products across yoga mats, meditation, fitness,
+                home appliances, apparel, footwear, electronics, and serene decor.
+              </p>
+              <div class="hero-ctas">
+                <a href="#catalog" class="btn btn-light">Shop All Products &rarr;</a>
+                <a href="#categories" class="btn btn-glass">Explore 11 Categories</a>
+              </div>
+              <div class="hero-metrics">
+                <div>
+                  <div class="metric-value">66+</div>
+                  <div class="metric-label">Curated products</div>
+                </div>
+                <div>
+                  <div class="metric-value">11 Categories</div>
+                  <div class="metric-label">Wellness to electronics</div>
+                </div>
+                <div>
+                  <div class="metric-value">Up to 25% Off</div>
+                  <div class="metric-label">Seasonal sale + coupons</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Value Strip -->
+        <section class="trust-strip" aria-label="Marketplace benefits">
+          <div class="trust-item">
+            <div class="trust-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+            </div>
+            <div><div class="trust-title">Free Delivery</div><div class="trust-sub">Express unlocked at $50+</div></div>
+          </div>
+          <div class="trust-item">
+            <div class="trust-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            </div>
+            <div><div class="trust-title">Verified Security</div><div class="trust-sub">scrypt hashing &amp; HttpOnly cookies</div></div>
+          </div>
+          <div class="trust-item">
+            <div class="trust-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
+            </div>
+            <div><div class="trust-title">Live Coupon Codes</div><div class="trust-sub">Try YOGA10 or SAVE15</div></div>
+          </div>
+          <div class="trust-item">
+            <div class="trust-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+            </div>
+            <div><div class="trust-title">Order Tracking</div><div class="trust-sub">Real SQLite status timeline</div></div>
+          </div>
+        </section>
+
+        <!-- 11 Category Banners -->
+        <section class="section-block" id="categories">
+          <div class="section-header">
+            <div>
+              <div class="section-kicker">Browse by Department</div>
+              <h2 class="section-title">Shop All 11 Categories</h2>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" id="show-all-cat-btn">Reset to All</button>
+          </div>
+          <div class="category-grid" id="category-banners"></div>
+        </section>
+
+        <!-- Curated Collections -->
+        <section class="section-block">
+          <div class="section-header">
+            <div>
+              <div class="section-kicker">Editorial Edits</div>
+              <h2 class="section-title">Curated Collections</h2>
+            </div>
+          </div>
+          <div class="collections-grid">
+            <button type="button" class="collection-card" data-collection="Mindful Morning">
+              <img src="/images/catalog/meditation-1.jpg" alt="Mindful Morning" onerror="this.onerror=null;this.src='/images/placeholder.svg';" />
+              <div class="collection-card-content">
+                <h3>Mindful Morning</h3>
+                <p>Quiet lighting, pour-over rituals, incense &amp; grounding gear.</p>
+                <span class="btn btn-light btn-xs">Explore Edit &rarr;</span>
+              </div>
+            </button>
+            <button type="button" class="collection-card" data-collection="Studio Essentials">
+              <img src="/images/catalog/yoga-mat-2.jpg" alt="Studio Essentials" onerror="this.onerror=null;this.src='/images/placeholder.svg';" />
+              <div class="collection-card-content">
+                <h3>Studio Essentials</h3>
+                <p>Cork mats, sculpting apparel, blocks &amp; everyday movement wear.</p>
+                <span class="btn btn-light btn-xs">Explore Edit &rarr;</span>
+              </div>
+            </button>
+            <button type="button" class="collection-card" data-collection="Calm Home">
+              <img src="/images/lamp.jpg" alt="Calm Home" onerror="this.onerror=null;this.src='/images/placeholder.svg';" />
+              <div class="collection-card-content">
+                <h3>Calm Home</h3>
+                <p>Clean air, stoneware ceramics, soft linen throws &amp; warm lamps.</p>
+                <span class="btn btn-light btn-xs">Explore Edit &rarr;</span>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        <!-- Tabbed Showcase: Trending / Best Sellers / New Arrivals -->
+        <section class="section-block">
+          <div class="section-header">
+            <div>
+              <div class="section-kicker">Community Favorites</div>
+              <h2 class="section-title" id="showcase-heading">Trending Now</h2>
+            </div>
+            <div class="showcase-tabs" id="showcase-tabs">
+              <button type="button" class="pill active" data-flag="trending">Trending</button>
+              <button type="button" class="pill" data-flag="bestseller">Best Sellers</button>
+              <button type="button" class="pill" data-flag="new">New Arrivals</button>
+            </div>
+          </div>
+          <div class="product-grid" id="showcase-grid">
+            <div class="skeleton-card"></div>
+            <div class="skeleton-card"></div>
+            <div class="skeleton-card"></div>
+            <div class="skeleton-card"></div>
+          </div>
+        </section>
+
+        <!-- Seasonal Sale Banner with One-Click Coupon Copy -->
+        <section class="sale-banner">
+          <div>
+            <span class="hero-eyebrow" style="margin-bottom:0;">Seasonal Wellness Sale</span>
+            <h2>Save extra at checkout with demo coupons.</h2>
+            <p>
+              Click any code below to copy it, then paste it inside your cart or
+              checkout page for instant server-validated savings.
+            </p>
+            <div class="coupon-chips">
+              <button type="button" class="coupon-chip" onclick="copyCoupon('YOGA10')">YOGA10 &middot; 10% off $30+</button>
+              <button type="button" class="coupon-chip" onclick="copyCoupon('SAVE15')">SAVE15 &middot; $15 off $75+</button>
+              <button type="button" class="coupon-chip" onclick="copyCoupon('WELLNESS20')">WELLNESS20 &middot; 20% off $100+</button>
+            </div>
+          </div>
+          <a href="/index.html?onSale=true#catalog" class="btn btn-light">Shop Sale Items &rarr;</a>
+        </section>
+
+        <!-- Full Marketplace Catalog Explorer -->
+        <section class="section-block" id="catalog">
+          <div class="section-header">
+            <div>
+              <div class="section-kicker">Full Marketplace</div>
+              <h2 class="section-title" id="catalog-heading">All Products</h2>
+              <p class="section-subtitle" id="catalog-subtitle">
+                Search, filter by category, price, sale, or availability, and sort your way.
+              </p>
+            </div>
+          </div>
+
+          <div class="filter-panel">
+            <div class="filter-row-top">
+              <div class="search-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                <input type="search" id="search-input" class="search-input" placeholder="Search by product, SKU, or category..." aria-label="Search catalog" />
+              </div>
+
+              <div class="filter-controls">
+                <div class="price-range-group">
+                  <span>$</span>
+                  <input type="number" id="min-price" class="price-input" min="0" placeholder="Min" aria-label="Minimum price" />
+                  <span>&ndash;</span>
+                  <span>$</span>
+                  <input type="number" id="max-price" class="price-input" min="0" placeholder="Max" aria-label="Maximum price" />
+                </div>
+
+                <select id="sort-select" class="sort-select" aria-label="Sort products">
+                  <option value="featured">Sort: Featured</option>
+                  <option value="price_asc">Price: Low to High</option>
+                  <option value="price_desc">Price: High to Low</option>
+                  <option value="rating_desc">Top Rated</option>
+                  <option value="name_asc">Name: A to Z</option>
+                  <option value="name_desc">Name: Z to A</option>
+                  <option value="newest">Newest Arrivals</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="filter-row-bottom">
+              <div class="category-pills" id="category-pills"></div>
+              <div class="filter-meta">
+                <label class="stock-check"><input type="checkbox" id="in-stock-check" /> In stock</label>
+                <label class="stock-check"><input type="checkbox" id="on-sale-check" /> On sale</label>
+                <span id="results-count">Loading...</span>
+                <button type="button" class="link-reset" id="reset-filters-btn">Reset</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="products-container" class="product-grid">
+            <div class="skeleton-card"></div>
+            <div class="skeleton-card"></div>
+            <div class="skeleton-card"></div>
+            <div class="skeleton-card"></div>
+          </div>
+        </section>
+
+        <!-- Recently Viewed (shown when signed-in user has viewed products) -->
+        <section class="section-block" id="recent-section" style="display: none;">
+          <div class="section-header">
+            <div>
+              <div class="section-kicker">Pick Up Where You Left Off</div>
+              <h2 class="section-title">Recently Viewed</h2>
+            </div>
+          </div>
+          <div class="product-grid" id="recent-grid"></div>
+        </section>
+
+        <!-- Image Credits Anchor -->
+        <section id="credits" style="margin-top: 24px;">
+          <div class="card" style="padding: 18px 22px; font-size: 0.83rem; color: var(--muted);">
+            <strong style="color: var(--text);">Image Credits &amp; Licenses:</strong>
+            YogaMart logos &amp; placeholder SVG are custom vector assets. Hero banner, smartwatch, hoodie, sneakers, backpack, and ceramic mug images were generated locally with Nano Banana (Gemini image generation). Additional product and lifestyle photos are saved locally from
+            <a href="https://unsplash.com/license" target="_blank" rel="noopener" style="color: var(--primary); text-decoration: underline;">Unsplash</a>
+            under the free Unsplash License. Full photo IDs are listed in <code>IMAGE_CREDITS.md</code>.
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <div id="site-footer"></div>
+
+    <script src="/app.js"></script>
+    <script>
+      const urlParams = new URLSearchParams(window.location.search);
+      const state = {
+        category: urlParams.get("category") || "All",
+        collection: urlParams.get("collection") || "",
+        flag: urlParams.get("flag") || "",
+        search: urlParams.get("search") || "",
+        minPrice: "",
+        maxPrice: "",
+        inStock: false,
+        onSale: urlParams.get("onSale") === "true",
+        sort: "featured",
+      };
+      let debounceTimer = null;
+
+      function copyCoupon(code) {
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(code).catch(() => {});
+        }
+        showToast(`Copied coupon "${code}"! Apply it in Cart or Checkout.`, "success");
+      }
+
+      function syncCategoryUI() {
+        document.querySelectorAll("#category-pills .pill").forEach((el) => {
+          el.classList.toggle("active", el.dataset.category === state.category);
+        });
+        document.querySelectorAll(".category-banner").forEach((el) => {
+          el.classList.toggle("active", el.dataset.category === state.category);
+        });
+        const heading = document.getElementById("catalog-heading");
+        if (state.collection) heading.textContent = `Collection: ${state.collection}`;
+        else if (state.onSale) heading.textContent = "Seasonal Sale Items";
+        else if (state.flag === "bestseller") heading.textContent = "Best Sellers";
+        else if (state.category !== "All") heading.textContent = state.category;
+        else heading.textContent = "All Products";
+      }
+
+      function renderCategoryBannersAndPills(categories) {
+        const bannerEl = document.getElementById("category-banners");
+        bannerEl.innerHTML = categories
+          .map(
+            (cat) => `
+            <button type="button" class="category-banner ${state.category === cat.name ? "active" : ""}" data-category="${escapeHtml(cat.name)}">
+              ${imgTag(cat.image, cat.name, 'loading="lazy"')}
+              <div class="category-banner-content">
+                <div class="category-banner-name">${escapeHtml(cat.name)}</div>
+                <div class="category-banner-meta">
+                  <span>${cat.count} items &middot; From ${formatPrice(cat.min_price)}</span>
+                  <span>&rarr;</span>
+                </div>
+              </div>
+            </button>
+          `
+          )
+          .join("");
+
+        bannerEl.querySelectorAll(".category-banner").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.category = btn.dataset.category;
+            state.collection = "";
+            state.flag = "";
+            state.onSale = false;
+            document.getElementById("on-sale-check").checked = false;
+            syncCategoryUI();
+            fetchCatalog();
+            document.getElementById("catalog").scrollIntoView({ behavior: "smooth" });
+          });
+        });
+
+        const pillsEl = document.getElementById("category-pills");
+        pillsEl.innerHTML =
+          `<button class="pill ${state.category === "All" ? "active" : ""}" data-category="All">All</button>` +
+          categories
+            .map(
+              (c) =>
+                `<button class="pill ${state.category === c.name ? "active" : ""}" data-category="${escapeHtml(c.name)}">${escapeHtml(c.name)}</button>`
+            )
+            .join("");
+
+        pillsEl.addEventListener("click", (e) => {
+          const pill = e.target.closest(".pill");
+          if (!pill) return;
+          state.category = pill.dataset.category;
+          state.collection = "";
+          state.flag = "";
+          syncCategoryUI();
+          fetchCatalog();
+        });
+      }
+
+      async function loadShowcase(flag = "trending") {
+        const titles = { trending: "Trending Now", bestseller: "Best Sellers", new: "New Arrivals" };
+        document.getElementById("showcase-heading").textContent = titles[flag] || "Featured";
+        const grid = document.getElementById("showcase-grid");
+        try {
+          const items = await apiFetch(`/api/products?flag=${flag}&limit=4`);
+          grid.innerHTML = items.length
+            ? items.map((p, i) => renderProductCard(p, i)).join("")
+            : `<div class="card empty-state" style="grid-column:1/-1;"><p>No items in this section yet.</p></div>`;
+        } catch (err) {
+          grid.innerHTML = `<div class="alert alert-error" style="grid-column:1/-1;">${escapeHtml(err.message)}</div>`;
+        }
+      }
+
+      async function fetchCatalog() {
+        const container = document.getElementById("products-container");
+        const countEl = document.getElementById("results-count");
+        const params = new URLSearchParams();
+        if (state.category && state.category !== "All") params.set("category", state.category);
+        if (state.collection) params.set("collection", state.collection);
+        if (state.flag) params.set("flag", state.flag);
+        if (state.search) params.set("search", state.search);
+        if (state.minPrice !== "") params.set("minPrice", state.minPrice);
+        if (state.maxPrice !== "") params.set("maxPrice", state.maxPrice);
+        if (state.inStock) params.set("inStock", "true");
+        if (state.onSale) params.set("onSale", "true");
+        if (state.sort) params.set("sort", state.sort);
+
+        try {
+          const products = await apiFetch(`/api/products?${params.toString()}`);
+          countEl.textContent = `${products.length} ${products.length === 1 ? "product" : "products"}`;
+          if (products.length === 0) {
+            container.innerHTML = `
+              <div class="card empty-state" style="grid-column:1/-1;">
+                <h2>No matching products</h2>
+                <p>Try widening your price range, clearing the search term, or resetting filters.</p>
+                <button type="button" class="btn btn-primary btn-sm" onclick="resetFilters()">Clear All Filters</button>
+              </div>
+            `;
+            return;
+          }
+          container.innerHTML = products.map((p, i) => renderProductCard(p, i)).join("");
+        } catch (err) {
+          countEl.textContent = "Error";
+          container.innerHTML = `<div class="alert alert-error" style="grid-column:1/-1;">${escapeHtml(err.message)}</div>`;
+        }
+      }
+
+      async function loadRecentlyViewed() {
+        if (!window.YM.user) return;
+        try {
+          const items = await apiFetch("/api/products/recently-viewed");
+          if (items.length > 0) {
+            document.getElementById("recent-section").style.display = "block";
+            document.getElementById("recent-grid").innerHTML = items.slice(0, 4).map((p, i) => renderProductCard(p, i)).join("");
+          }
+        } catch {
+          // silent optional section
+        }
+      }
+
+      function scheduleFetch() {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(fetchCatalog, 180);
+      }
+
+      function resetFilters() {
+        Object.assign(state, { category: "All", collection: "", flag: "", search: "", minPrice: "", maxPrice: "", inStock: false, onSale: false, sort: "featured" });
+        document.getElementById("search-input").value = "";
+        document.getElementById("min-price").value = "";
+        document.getElementById("max-price").value = "";
+        document.getElementById("sort-select").value = "featured";
+        document.getElementById("in-stock-check").checked = false;
+        document.getElementById("on-sale-check").checked = false;
+        syncCategoryUI();
+        fetchCatalog();
+      }
+
+      // Wire events
+      document.getElementById("show-all-cat-btn").addEventListener("click", () => {
+        resetFilters();
+        document.getElementById("catalog").scrollIntoView({ behavior: "smooth" });
+      });
+      document.querySelectorAll(".collection-card").forEach((card) => {
+        card.addEventListener("click", () => {
+          state.collection = card.dataset.collection;
+          state.category = "All";
+          state.flag = "";
+          state.onSale = false;
+          syncCategoryUI();
+          fetchCatalog();
+          document.getElementById("catalog").scrollIntoView({ behavior: "smooth" });
+        });
+      });
+      document.getElementById("showcase-tabs").addEventListener("click", (e) => {
+        const btn = e.target.closest(".pill");
+        if (!btn) return;
+        document.querySelectorAll("#showcase-tabs .pill").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        loadShowcase(btn.dataset.flag);
+      });
+      document.getElementById("search-input").addEventListener("input", (e) => { state.search = e.target.value.trim(); scheduleFetch(); });
+      document.getElementById("min-price").addEventListener("input", (e) => { state.minPrice = e.target.value.trim(); scheduleFetch(); });
+      document.getElementById("max-price").addEventListener("input", (e) => { state.maxPrice = e.target.value.trim(); scheduleFetch(); });
+      document.getElementById("sort-select").addEventListener("change", (e) => { state.sort = e.target.value; fetchCatalog(); });
+      document.getElementById("in-stock-check").addEventListener("change", (e) => { state.inStock = e.target.checked; fetchCatalog(); });
+      document.getElementById("on-sale-check").addEventListener("change", (e) => { state.onSale = e.target.checked; syncCategoryUI(); fetchCatalog(); });
+      document.getElementById("reset-filters-btn").addEventListener("click", resetFilters);
+
+      // Boot page
+      (async () => {
+        await loadNavbar("shop");
+        document.getElementById("search-input").value = state.search;
+        document.getElementById("on-sale-check").checked = state.onSale;
+        renderCategoryBannersAndPills(window.YM.categories);
+        syncCategoryUI();
+        await Promise.all([loadShowcase("trending"), fetchCatalog(), loadRecentlyViewed()]);
+      })();
+    </script>
+  </body>
+</html>

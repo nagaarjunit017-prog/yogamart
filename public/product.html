@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Product Details — YogaMart</title>
+    <link rel="icon" type="image/svg+xml" href="/images/yogamart-logo.svg" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <div id="site-navbar"></div>
+
+    <main class="page-main">
+      <div class="container">
+        <nav class="breadcrumb" id="breadcrumb">
+          <a href="/index.html">Home</a><span>/</span><span>Product</span>
+        </nav>
+
+        <div id="product-detail">
+          <div class="skeleton-card" style="height: 460px;"></div>
+        </div>
+
+        <!-- Customer Reviews -->
+        <section class="section-block" id="reviews-section" style="margin-top: 56px; display: none;">
+          <div class="section-header">
+            <div>
+              <div class="section-kicker">Verified Feedback</div>
+              <h2 class="section-title">Ratings &amp; Reviews</h2>
+              <p class="section-subtitle">Seeded examples are clearly labeled as demo reviews.</p>
+            </div>
+          </div>
+          <div class="reviews-layout">
+            <div id="reviews-list"></div>
+            <form class="card form-card" id="review-form">
+              <h3 style="font-size: 1.12rem; font-weight: 800; margin-bottom: 14px;">Write a Review</h3>
+              <div id="review-msg"></div>
+              <div class="form-group">
+                <label for="rev-rating">Rating</label>
+                <select id="rev-rating" class="form-control">
+                  <option value="5">5 Stars — Excellent</option>
+                  <option value="4">4 Stars — Very Good</option>
+                  <option value="3">3 Stars — Good</option>
+                  <option value="2">2 Stars — Fair</option>
+                  <option value="1">1 Star — Poor</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="rev-title">Headline</label>
+                <input id="rev-title" class="form-control" placeholder="Sum up your experience" required />
+              </div>
+              <div class="form-group">
+                <label for="rev-comment">Review</label>
+                <textarea id="rev-comment" class="form-control" placeholder="Share what you liked about quality, fit, or comfort..." required></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">Submit Review</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- Related Products -->
+        <section class="section-block" id="related-section" style="display: none;">
+          <div class="section-header">
+            <div>
+              <div class="section-kicker">Complete the Setup</div>
+              <h2 class="section-title">You May Also Like</h2>
+            </div>
+            <a href="/index.html#catalog" class="btn btn-outline btn-sm">Browse All</a>
+          </div>
+          <div class="product-grid" id="related-grid"></div>
+        </section>
+      </div>
+    </main>
+
+    <div id="site-footer"></div>
+
+    <script src="/app.js"></script>
+    <script>
+      let currentQty = 1;
+      let maxStock = 1;
+      let selectedVariants = {};
+      let activeProduct = null;
+
+      function changeQty(delta) {
+        currentQty = Math.max(1, Math.min(maxStock, currentQty + delta));
+        const el = document.getElementById("qty-display");
+        if (el) el.textContent = currentQty;
+      }
+
+      function getVariantLabel() {
+        return Object.values(selectedVariants).filter(Boolean).join(" / ");
+      }
+
+      function selectGalleryImage(src, btn) {
+        const mainImg = document.getElementById("gallery-main-img");
+        const box = document.getElementById("gallery-main-box");
+        mainImg.src = src;
+        box.classList.remove("zoomed");
+        document.querySelectorAll(".gallery-thumb").forEach((t) => t.classList.remove("active"));
+        btn.classList.add("active");
+      }
+
+      function selectVariant(group, value, btn) {
+        selectedVariants[group] = value;
+        const label = document.getElementById(`var-val-${group}`);
+        if (label) label.textContent = value;
+        btn.parentElement.querySelectorAll(".variant-pill").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+      }
+
+      function renderReviews(reviews) {
+        const list = document.getElementById("reviews-list");
+        if (!reviews || reviews.length === 0) {
+          list.innerHTML = `<div class="card empty-state"><p>No reviews yet. Be the first to share your thoughts!</p></div>`;
+          return;
+        }
+        list.innerHTML = reviews
+          .map(
+            (r) => `
+            <article class="card review-card">
+              <div class="review-top">
+                <div>
+                  <span style="color:#d6842c;letter-spacing:1px;">${"&#9733;".repeat(r.rating)}${"&#9734;".repeat(5 - r.rating)}</span>
+                  <strong style="margin-left:8px;">${escapeHtml(r.title)}</strong>
+                </div>
+                ${r.is_demo ? `<span class="review-demo-tag">Demo Review</span>` : `<span class="review-demo-tag" style="background:var(--primary-soft);color:var(--primary);">Verified User</span>`}
+              </div>
+              <p style="font-size:0.9rem;color:var(--muted);margin-bottom:8px;">${escapeHtml(r.comment)}</p>
+              <div style="font-size:0.78rem;color:var(--muted-light);">By ${escapeHtml(r.author_name)} &middot; ${escapeHtml(String(r.created_at).slice(0, 10))}</div>
+            </article>
+          `
+          )
+          .join("");
+      }
+
+      async function loadProduct() {
+        const container = document.getElementById("product-detail");
+        const id = Number(new URLSearchParams(window.location.search).get("id"));
+        if (!id) {
+          container.innerHTML = `<div class="card empty-state"><h2>Product not found</h2><a href="/index.html" class="btn btn-primary">Go to Shop</a></div>`;
+          return;
+        }
+
+        try {
+          const p = await apiFetch(`/api/products/${id}`);
+          activeProduct = p;
+          maxStock = Math.max(1, p.stock);
+          document.title = `${p.name} — YogaMart`;
+
+          const discount = getDiscountPercent(p.price, p.original_price);
+          const highlights = p.highlights ? p.highlights.split("|").filter(Boolean) : [];
+          const gallery = Array.isArray(p.gallery) && p.gallery.length > 0 ? p.gallery : [p.image];
+          const variantGroups = Object.entries(p.variants || {}).filter(([, vals]) => Array.isArray(vals) && vals.length > 0);
+          variantGroups.forEach(([key, vals]) => { selectedVariants[key] = vals[0]; });
+
+          document.getElementById("breadcrumb").innerHTML = `
+            <a href="/index.html">Home</a><span>/</span>
+            <a href="/index.html?category=${encodeURIComponent(p.category)}#catalog">${escapeHtml(p.category)}</a><span>/</span>
+            <strong style="color:var(--text);">${escapeHtml(p.name)}</strong>
+          `;
+
+          const stockClass = p.stock <= 0 ? "stock-out" : p.stock <= 10 ? "stock-low" : "stock-in";
+          const stockText = p.stock <= 0 ? "Out of Stock" : p.stock <= 10 ? `Low Stock (${p.stock} left)` : `In Stock (${p.stock} available)`;
+
+          container.innerHTML = `
+            <div class="card detail-card">
+              <div>
+                <div class="gallery-main" id="gallery-main-box">
+                  <img id="gallery-main-img" src="${escapeHtml(gallery[0])}" alt="${escapeHtml(p.name)}" onerror="this.onerror=null;this.src='${FALLBACK_IMAGE}';" />
+                  ${p.badge ? `<span class="product-badge ${getBadgeClass(p.badge)}">${escapeHtml(p.badge)}</span>` : ""}
+                  <span class="zoom-hint">Click image to zoom</span>
+                </div>
+                ${
+                  gallery.length > 1
+                    ? `<div class="gallery-thumbs">
+                        ${gallery.map((img, i) => `<button type="button" class="gallery-thumb ${i === 0 ? "active" : ""}" onclick="selectGalleryImage('${escapeHtml(img)}', this)">${imgTag(img, p.name)}</button>`).join("")}
+                      </div>`
+                    : ""
+                }
+              </div>
+
+              <div class="detail-info">
+                <div class="product-topline">
+                  <span class="category-label">${escapeHtml(p.category)} ${p.sku ? `&middot; ${escapeHtml(p.sku)}` : ""}</span>
+                  <span class="rating-pill"><span class="rating-star">&#9733;</span> ${Number(p.rating).toFixed(1)} <span class="rating-count">(${p.review_count} reviews)</span></span>
+                </div>
+
+                <h1>${escapeHtml(p.name)}</h1>
+
+                <div class="detail-price-row">
+                  <span class="detail-price">${formatPrice(p.price)}</span>
+                  ${p.original_price && p.original_price > p.price ? `<span class="price-old" style="font-size:1.05rem;">${formatPrice(p.original_price)}</span>` : ""}
+                  ${discount > 0 ? `<span class="discount-chip">Save ${discount}%</span>` : ""}
+                </div>
+
+                <span class="stock-badge ${stockClass}">${stockText}</span>
+                <p class="detail-desc">${escapeHtml(p.description)}</p>
+
+                ${variantGroups
+                  .map(
+                    ([group, vals]) => `
+                    <div class="variant-group">
+                      <div class="variant-label">${escapeHtml(group.charAt(0).toUpperCase() + group.slice(1))}: <span id="var-val-${escapeHtml(group)}">${escapeHtml(vals[0])}</span></div>
+                      <div class="variant-options">
+                        ${vals.map((val, i) => `<button type="button" class="variant-pill ${i === 0 ? "active" : ""}" onclick="selectVariant('${escapeHtml(group)}', '${escapeHtml(val)}', this)">${escapeHtml(val)}</button>`).join("")}
+                      </div>
+                    </div>
+                  `
+                  )
+                  .join("")}
+
+                ${highlights.length ? `<ul class="highlights-list">${highlights.map((h) => `<li><span class="check-dot">&#10003;</span><span>${escapeHtml(h)}</span></li>`).join("")}</ul>` : ""}
+
+                <div class="detail-controls">
+                  <div class="qty-control">
+                    <button type="button" class="qty-btn" onclick="changeQty(-1)">&minus;</button>
+                    <span class="qty-value" id="qty-display">1</span>
+                    <button type="button" class="qty-btn" onclick="changeQty(1)">+</button>
+                  </div>
+                  <button type="button" class="btn btn-primary" id="add-detail-btn" style="flex:1;min-width:160px;" ${p.stock <= 0 ? "disabled" : ""}>
+                    ${p.stock > 0 ? "Add to Cart" : "Out of Stock"}
+                  </button>
+                  <button type="button" class="btn btn-outline" data-wish-id="${p.id}" data-wish-text="1" onclick="toggleWishlist(${p.id}, this)">
+                    ${p.wishlisted ? "&#9829; Saved in Wishlist" : "&#9825; Save to Wishlist"}
+                  </button>
+                </div>
+
+                <div class="detail-guarantees">
+                  <div class="guarantee-chip">Free Express $50+</div>
+                  <div class="guarantee-chip">30-Day Returns</div>
+                  <div class="guarantee-chip">Coupons Welcome</div>
+                </div>
+              </div>
+            </div>
+          `;
+
+          // Interactive gallery zoom (click toggles zoom; mouse moves focal point)
+          const box = document.getElementById("gallery-main-box");
+          const imgEl = document.getElementById("gallery-main-img");
+          box.addEventListener("click", () => box.classList.toggle("zoomed"));
+          box.addEventListener("mousemove", (e) => {
+            if (!box.classList.contains("zoomed")) return;
+            const r = box.getBoundingClientRect();
+            const x = ((e.clientX - r.left) / r.width) * 100;
+            const y = ((e.clientY - r.top) / r.height) * 100;
+            imgEl.style.transformOrigin = `${x}% ${y}%`;
+          });
+
+          document.getElementById("add-detail-btn")?.addEventListener("click", () => {
+            addToCart(p.id, currentQty, getVariantLabel());
+          });
+
+          // Show reviews & related
+          document.getElementById("reviews-section").style.display = "block";
+          renderReviews(p.reviews);
+
+          if (p.related && p.related.length > 0) {
+            document.getElementById("related-section").style.display = "block";
+            document.getElementById("related-grid").innerHTML = p.related.map((item, i) => renderProductCard(item, i)).join("");
+          }
+        } catch (err) {
+          container.innerHTML = `<div class="card empty-state"><h2>Product not found</h2><p>${escapeHtml(err.message)}</p><a href="/index.html" class="btn btn-primary">Back to Shop</a></div>`;
+        }
+      }
+
+      document.getElementById("review-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!activeProduct) return;
+        const msgBox = document.getElementById("review-msg");
+        msgBox.innerHTML = "";
+        try {
+          const data = await apiFetch(`/api/products/${activeProduct.id}/reviews`, {
+            method: "POST",
+            body: JSON.stringify({
+              rating: Number(document.getElementById("rev-rating").value),
+              title: document.getElementById("rev-title").value.trim(),
+              comment: document.getElementById("rev-comment").value.trim(),
+            }),
+          });
+          msgBox.innerHTML = `<div class="alert alert-success">${escapeHtml(data.message)}</div>`;
+          e.target.reset();
+          loadProduct();
+        } catch (err) {
+          if (err.status === 401) {
+            msgBox.innerHTML = `<div class="alert alert-error">Please <a href="/auth.html?next=${encodeURIComponent(window.location.pathname + window.location.search)}" style="text-decoration:underline;">sign in</a> to submit a review.</div>`;
+          } else {
+            msgBox.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+          }
+        }
+      });
+
+      (async () => {
+        await loadNavbar("shop");
+        await loadProduct();
+      })();
+    </script>
+  </body>
+</html>

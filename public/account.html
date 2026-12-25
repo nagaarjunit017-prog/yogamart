@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>My Account — YogaMart</title>
+    <link rel="icon" type="image/svg+xml" href="/images/yogamart-logo.svg" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <div id="site-navbar"></div>
+
+    <main class="page-main">
+      <div class="container">
+        <div class="page-header">
+          <h1 class="page-title">My Account</h1>
+          <p class="page-subtitle">Manage your YogaMart profile, contact phone, and saved shipping addresses.</p>
+        </div>
+        <div id="account-content"></div>
+      </div>
+    </main>
+
+    <div id="site-footer"></div>
+
+    <script src="/app.js"></script>
+    <script>
+      async function renderAccount(user) {
+        const container = document.getElementById("account-content");
+        const addresses = await apiFetch("/api/auth/addresses").catch(() => []);
+
+        container.innerHTML = `
+          <div class="two-col">
+            <!-- Profile Form -->
+            <div style="display:flex;flex-direction:column;gap:20px;">
+              <form class="card form-card" id="profile-form">
+                <h2 style="font-size:1.2rem;font-weight:800;margin-bottom:14px;">Profile Information</h2>
+                <div id="profile-msg"></div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="prof-name">Full Name</label>
+                    <input id="prof-name" class="form-control" value="${escapeHtml(user.name)}" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="prof-phone">Phone</label>
+                    <input id="prof-phone" class="form-control" value="${escapeHtml(user.phone || "")}" placeholder="+91 98765 43210" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Email</label>
+                  <input class="form-control" value="${escapeHtml(user.email)}" disabled style="background:var(--bg);color:var(--muted);" />
+                </div>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+                  <button type="submit" class="btn btn-primary">Save Changes</button>
+                  <span style="font-size:0.8rem;color:var(--muted);">Role: <strong>${escapeHtml(user.role)}</strong></span>
+                  ${user.role === "admin" ? `<a href="/admin.html" class="btn btn-dark btn-sm">Open Admin Dashboard &rarr;</a>` : ""}
+                </div>
+              </form>
+
+              <!-- Saved Addresses -->
+              <div class="card form-card">
+                <h2 style="font-size:1.2rem;font-weight:800;margin-bottom:14px;">Saved Addresses (${addresses.length})</h2>
+                ${addresses.length === 0
+                  ? `<p style="font-size:0.9rem;color:var(--muted);">No saved addresses yet. Add one on the right for faster checkout.</p>`
+                  : `<div style="display:flex;flex-direction:column;gap:12px;">${addresses
+                      .map(
+                        (a) => `
+                        <div class="saved-addr-card ${a.is_default ? "active" : ""}" style="cursor:default;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;">
+                          <div>
+                            <strong>${escapeHtml(a.label)}</strong> ${a.is_default ? `<span class="discount-chip" style="background:var(--primary-soft);color:var(--primary);margin-left:6px;">Default</span>` : ""}
+                            <div style="margin-top:4px;">${escapeHtml(a.full_name)} ${a.phone ? `&middot; ${escapeHtml(a.phone)}` : ""}</div>
+                            <div style="color:var(--muted);">${escapeHtml(a.address_line)}, ${escapeHtml(a.city)} ${a.state ? escapeHtml(a.state) : ""} ${escapeHtml(a.postal_code)}, ${escapeHtml(a.country)}</div>
+                          </div>
+                          <div style="display:flex;gap:6px;">
+                            ${!a.is_default ? `<button type="button" class="btn btn-outline btn-xs" onclick="setDefaultAddr(${a.id})">Set Default</button>` : ""}
+                            <button type="button" class="btn btn-danger btn-xs" onclick="deleteAddr(${a.id})">Delete</button>
+                          </div>
+                        </div>
+                      `
+                      )
+                      .join("")}</div>`}
+              </div>
+            </div>
+
+            <!-- Add Address Form -->
+            <form class="card form-card" id="addr-form">
+              <h2 style="font-size:1.2rem;font-weight:800;margin-bottom:14px;">Add New Address</h2>
+              <div id="addr-msg"></div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="addr-label">Label</label>
+                  <input id="addr-label" class="form-control" value="Home" placeholder="Home / Studio" required />
+                </div>
+                <div class="form-group">
+                  <label for="addr-phone">Phone</label>
+                  <input id="addr-phone" class="form-control" value="${escapeHtml(user.phone || "")}" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="addr-name">Recipient Name</label>
+                <input id="addr-name" class="form-control" value="${escapeHtml(user.name)}" required />
+              </div>
+              <div class="form-group">
+                <label for="addr-line">Street Address</label>
+                <input id="addr-line" class="form-control" placeholder="14 Indiranagar 100ft Rd" required />
+              </div>
+              <div class="form-row-3">
+                <div class="form-group">
+                  <label for="addr-city">City</label>
+                  <input id="addr-city" class="form-control" placeholder="Bengaluru" required />
+                </div>
+                <div class="form-group">
+                  <label for="addr-state">State</label>
+                  <input id="addr-state" class="form-control" placeholder="KA" />
+                </div>
+                <div class="form-group">
+                  <label for="addr-pin">Postal</label>
+                  <input id="addr-pin" class="form-control" placeholder="560038" required />
+                </div>
+              </div>
+              <label class="stock-check" style="margin-bottom:14px;">
+                <input type="checkbox" id="addr-default" /> Set as default checkout address
+              </label>
+              <button type="submit" class="btn btn-dark btn-block">Save Address</button>
+            </form>
+          </div>
+        `;
+
+        document.getElementById("profile-form").addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const msg = document.getElementById("profile-msg");
+          try {
+            const res = await apiFetch("/api/auth/profile", {
+              method: "PATCH",
+              body: JSON.stringify({
+                name: document.getElementById("prof-name").value.trim(),
+                phone: document.getElementById("prof-phone").value.trim(),
+              }),
+            });
+            msg.innerHTML = `<div class="alert alert-success">${escapeHtml(res.message)}</div>`;
+            showToast("Profile updated!", "success");
+          } catch (err) {
+            msg.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+          }
+        });
+
+        document.getElementById("addr-form").addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const msg = document.getElementById("addr-msg");
+          try {
+            await apiFetch("/api/auth/addresses", {
+              method: "POST",
+              body: JSON.stringify({
+                label: document.getElementById("addr-label").value.trim(),
+                fullName: document.getElementById("addr-name").value.trim(),
+                phone: document.getElementById("addr-phone").value.trim(),
+                addressLine: document.getElementById("addr-line").value.trim(),
+                city: document.getElementById("addr-city").value.trim(),
+                state: document.getElementById("addr-state").value.trim(),
+                postalCode: document.getElementById("addr-pin").value.trim(),
+                isDefault: document.getElementById("addr-default").checked,
+              }),
+            });
+            showToast("Address saved!", "success");
+            renderAccount(user);
+          } catch (err) {
+            msg.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+          }
+        });
+      }
+
+      async function setDefaultAddr(id) {
+        await apiFetch(`/api/auth/addresses/${id}/default`, { method: "PATCH" });
+        showToast("Default address updated.", "success");
+        renderAccount(window.YM.user);
+      }
+
+      async function deleteAddr(id) {
+        await apiFetch(`/api/auth/addresses/${id}`, { method: "DELETE" });
+        showToast("Address removed.", "info");
+        renderAccount(window.YM.user);
+      }
+
+      (async () => {
+        const { user } = await loadNavbar("account");
+        if (!user) {
+          document.getElementById("account-content").innerHTML = `<div class="card empty-state"><h2>Sign in to manage your account</h2><a href="/auth.html?next=/account.html" class="btn btn-dark">Sign In / Register</a></div>`;
+          return;
+        }
+        renderAccount(user);
+      })();
+    </script>
+  </body>
+</html>

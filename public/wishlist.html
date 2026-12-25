@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Wishlist — YogaMart</title>
+    <link rel="icon" type="image/svg+xml" href="/images/yogamart-logo.svg" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <div id="site-navbar"></div>
+
+    <main class="page-main">
+      <div class="container">
+        <div class="page-header">
+          <h1 class="page-title">Saved Wishlist</h1>
+          <p class="page-subtitle">Your favorite YogaMart finds, ready to move into your cart anytime.</p>
+        </div>
+        <div id="wishlist-content"></div>
+      </div>
+    </main>
+
+    <div id="site-footer"></div>
+
+    <script src="/app.js"></script>
+    <script>
+      async function loadWishlist() {
+        const container = document.getElementById("wishlist-content");
+        try {
+          const items = await apiFetch("/api/wishlist");
+          updateWishBadge(items.length);
+          if (items.length === 0) {
+            container.innerHTML = `
+              <div class="card empty-state">
+                <h2>Your wishlist is empty</h2>
+                <p>Tap the heart icon on any product to save it here for later.</p>
+                <a href="/index.html#catalog" class="btn btn-primary">Browse Marketplace &rarr;</a>
+              </div>
+            `;
+            return;
+          }
+
+          container.innerHTML = `<div class="product-grid">${items.map((p, i) => `
+            <article class="card product-card" style="animation-delay:${Math.min(i * 35, 240)}ms">
+              <div class="product-media">
+                <a href="/product.html?id=${p.id}">${imgTag(p.image, p.name)}</a>
+                ${p.badge ? `<span class="product-badge ${getBadgeClass(p.badge)}">${escapeHtml(p.badge)}</span>` : ""}
+              </div>
+              <div class="product-body">
+                <div class="product-topline">
+                  <span class="category-label">${escapeHtml(p.category)}</span>
+                  <span class="rating-pill"><span class="rating-star">&#9733;</span> ${Number(p.rating).toFixed(1)}</span>
+                </div>
+                <a href="/product.html?id=${p.id}" class="product-title">${escapeHtml(p.name)}</a>
+                <div class="price-row"><span class="price">${formatPrice(p.price)}</span></div>
+                <div class="card-actions" style="grid-template-columns:1fr auto;">
+                  <button type="button" class="btn btn-primary btn-sm" onclick="moveToCart(${p.id})" ${p.stock <= 0 ? "disabled" : ""}>
+                    ${p.stock > 0 ? "Move to Cart" : "Sold Out"}
+                  </button>
+                  <button type="button" class="btn btn-danger btn-sm" onclick="removeWish(${p.id})">Remove</button>
+                </div>
+              </div>
+            </article>
+          `).join("")}</div>`;
+        } catch (err) {
+          container.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+        }
+      }
+
+      async function moveToCart(productId) {
+        const res = await addToCart(productId, 1);
+        if (res) {
+          await apiFetch(`/api/wishlist/${productId}`, { method: "POST" });
+          loadWishlist();
+        }
+      }
+
+      async function removeWish(productId) {
+        await apiFetch(`/api/wishlist/${productId}`, { method: "POST" });
+        showToast("Removed from wishlist.", "info");
+        loadWishlist();
+      }
+
+      (async () => {
+        const { user } = await loadNavbar("wishlist");
+        if (!user) {
+          document.getElementById("wishlist-content").innerHTML = `<div class="card empty-state"><h2>Sign in to see your saved items</h2><p>Your wishlist stays synced with SQLite across visits.</p><a href="/auth.html?next=/wishlist.html" class="btn btn-dark">Sign In / Register</a></div>`;
+          return;
+        }
+        loadWishlist();
+      })();
+    </script>
+  </body>
+</html>

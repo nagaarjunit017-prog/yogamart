@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Shopping Cart — YogaMart</title>
+    <link rel="icon" type="image/svg+xml" href="/images/yogamart-logo.svg" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <div id="site-navbar"></div>
+
+    <main class="page-main">
+      <div class="container">
+        <div class="page-header">
+          <h1 class="page-title">Shopping Cart</h1>
+          <p class="page-subtitle">Review your YogaMart items, apply a coupon code, and proceed to checkout.</p>
+        </div>
+        <div id="cart-content"></div>
+      </div>
+    </main>
+
+    <div id="site-footer"></div>
+
+    <script src="/app.js"></script>
+    <script>
+      const EXPRESS_THRESHOLD = 50;
+      let appliedCoupon = null; // { code, discount, description }
+
+      function renderCart(cart) {
+        const container = document.getElementById("cart-content");
+        updateCartBadge(cart.totalItems);
+
+        if (cart.items.length === 0) {
+          container.innerHTML = `
+            <div class="card empty-state">
+              <h2>Your cart is empty</h2>
+              <p>Explore 66+ curated essentials across yoga, fitness, apparel, home &amp; electronics.</p>
+              <a href="/index.html#catalog" class="btn btn-primary">Explore Collection &rarr;</a>
+            </div>
+          `;
+          return;
+        }
+
+        const remaining = Math.max(0, EXPRESS_THRESHOLD - cart.subtotal);
+        const pct = Math.min(100, (cart.subtotal / EXPRESS_THRESHOLD) * 100);
+        const couponDiscount = appliedCoupon ? Math.min(appliedCoupon.discount, cart.subtotal) : 0;
+        const finalTotal = Math.max(0, cart.subtotal - couponDiscount);
+
+        const itemsHtml = cart.items
+          .map(
+            (item) => `
+            <div class="card cart-item">
+              <a href="/product.html?id=${item.product_id}">${imgTag(item.image, item.name, 'class="cart-thumb"')}</a>
+              <div>
+                <a href="/product.html?id=${item.product_id}" class="cart-item-title">${escapeHtml(item.name)}</a>
+                <div class="cart-item-meta">${escapeHtml(item.category)} &middot; ${formatPrice(item.price)} each</div>
+                ${item.variant_label ? `<span class="variant-chip">${escapeHtml(item.variant_label)}</span><br/>` : ""}
+                <div class="qty-control compact">
+                  <button type="button" class="qty-btn" onclick="updateItemQty(${item.product_id}, ${item.quantity - 1})">&minus;</button>
+                  <span class="qty-value">${item.quantity}</span>
+                  <button type="button" class="qty-btn" onclick="updateItemQty(${item.product_id}, ${item.quantity + 1})">+</button>
+                </div>
+              </div>
+              <div class="cart-item-right">
+                <strong class="price">${formatPrice(item.line_total)}</strong>
+                <button type="button" class="btn btn-danger btn-xs" onclick="removeItem(${item.product_id})">Remove</button>
+              </div>
+            </div>
+          `
+          )
+          .join("");
+
+        const savedCode = appliedCoupon ? appliedCoupon.code : "";
+        container.innerHTML = `
+          <div class="two-col">
+            <div>
+              <div class="shipping-progress">
+                <div class="progress-label">${remaining <= 0 ? "&#10003; You unlocked <strong>complimentary express shipping</strong>!" : `Add <strong>${formatPrice(remaining)}</strong> more for express shipping (standard shipping is free).`}</div>
+                <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+              </div>
+              <div class="cart-list">${itemsHtml}</div>
+            </div>
+
+            <aside class="card summary-card">
+              <h2>Order Summary</h2>
+              <div class="summary-row"><span>Subtotal (${cart.totalItems})</span><strong>${formatPrice(cart.subtotal)}</strong></div>
+              ${cart.savings > 0 ? `<div class="summary-row"><span>Product Savings</span><strong style="color:var(--warm);">-${formatPrice(cart.savings)}</strong></div>` : ""}
+              ${couponDiscount > 0 ? `<div class="summary-row"><span>Coupon (${escapeHtml(appliedCoupon.code)})</span><strong style="color:var(--primary);">-${formatPrice(couponDiscount)}</strong></div>` : ""}
+              <div class="summary-row"><span>Shipping</span><strong style="color:var(--success);">Free</strong></div>
+
+              <div class="coupon-row">
+                <input id="coupon-input" class="form-control" placeholder="Coupon (e.g. YOGA10)" value="${escapeHtml(savedCode)}" style="padding:9px 12px;" />
+                <button type="button" class="btn btn-outline btn-sm" onclick="applyCoupon()">Apply</button>
+              </div>
+              <div id="coupon-msg" style="font-size:0.8rem;margin-bottom:6px;">
+                ${appliedCoupon ? `<span style="color:var(--success);font-weight:600;">${escapeHtml(appliedCoupon.description)} applied</span>` : `<span style="color:var(--muted);">Try: <strong>YOGA10</strong>, <strong>SAVE15</strong>, or <strong>WELLNESS20</strong></span>`}
+              </div>
+
+              <div class="summary-row summary-total"><span>Total</span><span>${formatPrice(finalTotal)}</span></div>
+              <div style="margin-top:18px;display:grid;gap:10px;">
+                <a href="/checkout.html${savedCode ? `?coupon=${encodeURIComponent(savedCode)}` : ""}" class="btn btn-dark btn-block">Proceed to Checkout &rarr;</a>
+                <a href="/index.html#catalog" class="btn btn-outline btn-block">Continue Shopping</a>
+              </div>
+            </aside>
+          </div>
+        `;
+      }
+
+      async function applyCoupon() {
+        const code = document.getElementById("coupon-input").value.trim();
+        try {
+          const res = await apiFetch("/api/coupons/validate", { method: "POST", body: JSON.stringify({ code }) });
+          appliedCoupon = { code: res.coupon.code, description: res.coupon.description, discount: res.discount };
+          sessionStorage.setItem("ym_coupon", res.coupon.code);
+          const cart = await apiFetch("/api/cart");
+          renderCart(cart);
+          showToast(res.message, "success");
+        } catch (err) {
+          appliedCoupon = null;
+          sessionStorage.removeItem("ym_coupon");
+          showToast(err.message, "error");
+        }
+      }
+
+      async function updateItemQty(productId, quantity) {
+        try {
+          const data = await apiFetch(`/api/cart/${productId}`, { method: "PATCH", body: JSON.stringify({ quantity }) });
+          if (appliedCoupon) {
+            const recheck = await apiFetch("/api/coupons/validate", { method: "POST", body: JSON.stringify({ code: appliedCoupon.code }) }).catch(() => null);
+            appliedCoupon = recheck ? { code: recheck.coupon.code, description: recheck.coupon.description, discount: recheck.discount } : null;
+          }
+          renderCart(data.cart);
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      }
+
+      async function removeItem(productId) {
+        try {
+          const data = await apiFetch(`/api/cart/${productId}`, { method: "DELETE" });
+          appliedCoupon = null;
+          sessionStorage.removeItem("ym_coupon");
+          renderCart(data.cart);
+          showToast("Item removed from cart.", "info");
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      }
+
+      (async () => {
+        const { user } = await loadNavbar("cart");
+        const container = document.getElementById("cart-content");
+        if (!user) {
+          container.innerHTML = `<div class="card empty-state"><h2>Sign in to view your cart</h2><p>Your YogaMart cart is saved in SQLite under your account.</p><a href="/auth.html?next=/cart.html" class="btn btn-dark">Sign In / Register</a></div>`;
+          return;
+        }
+        try {
+          const cart = await apiFetch("/api/cart");
+          const storedCode = sessionStorage.getItem("ym_coupon");
+          if (storedCode && cart.items.length > 0) {
+            const check = await apiFetch("/api/coupons/validate", { method: "POST", body: JSON.stringify({ code: storedCode }) }).catch(() => null);
+            if (check) appliedCoupon = { code: check.coupon.code, description: check.coupon.description, discount: check.discount };
+          }
+          renderCart(cart);
+        } catch (err) {
+          container.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+        }
+      })();
+    </script>
+  </body>
+</html>
